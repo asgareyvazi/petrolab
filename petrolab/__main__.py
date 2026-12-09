@@ -6,13 +6,13 @@ import sys
 
 from PySide6.QtWidgets import QApplication
 
-from petrolab.ui.main_window import MainWindow
+from petrolab.ui.main_window_v03 import MainWindow
 
 
 def main() -> None:
+    """Start the PetroLab desktop application."""
     app = QApplication(sys.argv)
     app.setApplicationName("PetroLab")
-    app.setOrganizationName("PetroLab")
     window = MainWindow()
     window.show()
     sys.exit(app.exec())

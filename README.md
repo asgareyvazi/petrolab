@@ -1,37 +1,6 @@
 # PetroLab
 
-PetroLab is an independent Windows desktop toolbox for petrophysics, pore-pressure/fracture-gradient work, capillary pressure, log interpretation, and geophysics.
-
-This repository is not a copy of any third-party codebase. The implementation uses public engineering equations and an original Python/PySide6 structure.
-
-## Current scope
-
-Phase 0 + Phase 1 scaffold:
-
-- Pure calculation core with no Qt dependency.
-- Unit conversion helpers.
-- Petrophysics modules:
-  - shale volume from GR index
-  - density porosity
-  - formation-water resistivity and salinity
-  - Archie water saturation
-  - permeability estimators
-  - TOC from Delta-log-R
-  - brittleness helpers
-- Capillary-pressure helpers:
-  - MICP pressure conversion
-  - saturation height
-  - pore-throat radius
-- Geomechanics helpers:
-  - minimum curvature trajectory
-  - PPFG calculations: overburden, Eaton pore pressure, Bowers loading curve, Eaton fracture gradient, drilling window
-- Geophysics helpers:
-  - Shuey AVO approximation
-  - Ricker wavelet
-- SQLite schema.
-- LAS loader.
-- PySide6 desktop shell with 17 tool tabs and working simple calculators for Phase 1 tools.
-- Pytest suite and GitHub Actions CI.
+Independent Windows desktop app (Python + PySide6) for petrophysics, capillary pressure, PPFG, trajectory, AVO, NMR and multimineral screening calculations.
 
 ## Quick start
 
@@ -44,32 +13,38 @@ pytest
 python -m petrolab
 ```
 
-Or use the console script after installation:
+## Current phase
 
-```bash
-petrolab
-```
+The active branch implements phases 0-3:
 
-## Project structure
+- Phase 0: package scaffold, CI, SQLite schema, CSV/Excel/LAS helpers
+- Phase 1: Vsh, density porosity, Rw/salinity, Archie, PPFG quick checks
+- Phase 2: permeability, MICP saturation-height, TOC, brittleness, flow units, GR motifs
+- Phase 3: AVO/Zoeppritz, synthetic seismogram, MICP rel-perm, GEV fitting, NMR T2 simulation/inversion, multimineral solver, trajectory plots
+
+## Structure
 
 ```text
 petrolab/
-  core/            # pure Python, no Qt imports
+  core/            # pure Python, no Qt
     units.py
-    petrophysics/  # vsh, porosity, rw, archie, permeability, toc, brittleness
-    capillary/     # MICP and saturation-height helpers
-    geomech/       # minimum curvature and PPFG
-    geophysics/    # AVO and wavelet helpers
-  db/              # SQLite schema
-  io/              # LAS/CSV/Excel loading helpers
-  ui/              # PySide6 desktop UI
-tests/             # pytest reference tests
+    validation.py
+    petrophysics/  # vsh, porosity, rw, archie, permeability, toc, brittleness, flow_units, gr_facies, nmr
+    capillary/     # micp, relperm, gev
+    geomech/       # ppfg, mincurv
+    geophysics/    # avo, synthetic trace helpers
+    solvers/       # multimineral
+  io/              # LAS, CSV/Excel
+  db/              # SQLite
+  ui/              # PySide6 desktop widgets
+
+tests/
 ```
 
 ## Engineering rule
 
-All engineering values must come from `petrolab.core`. The UI must not contain hidden formulas. UI widgets call core functions only.
+All formulas stay in `petrolab.core`. UI widgets only collect inputs, call core functions and display results.
 
-## Legal note
+## Important limitations
 
-Do not copy third-party source code, page text, logos, sample data, or UI design from any external website unless a compatible license is confirmed. PetroLab should stay an independent implementation of public equations and user-owned data.
+PetroLab is an independent implementation based on published equations and engineering screening methods. Empirical workflows such as permeability from logs, MICP-derived relative permeability, NMR inversion and multimineral solving must be calibrated against local core/SCAL/log data before operational use.

@@ -87,7 +87,6 @@ def aki_richards_three_term(
     )
 
 
-# Short alias used by the UI and tests.
 aki_richards = aki_richards_three_term
 
 
@@ -100,12 +99,7 @@ def zoeppritz_pp(
     rho2: float,
     angle_deg: float,
 ) -> float:
-    """Exact plane-wave Zoeppritz PP reflection coefficient.
-
-    The function raises ValueError for post-critical angles rather than silently
-    returning complex amplitudes, because the desktop tool is meant for routine
-    pre-stack screening.
-    """
+    """Exact plane-wave Zoeppritz PP reflection coefficient."""
     _validate_elastic(vp1, vs1, rho1, "upper")
     _validate_elastic(vp2, vs2, rho2, "lower")
     require_finite(angle_deg, "angle_deg")
@@ -114,20 +108,17 @@ def zoeppritz_pp(
 
     theta1 = math.radians(angle_deg)
     p = math.sin(theta1) / vp1
-
-    terms = {
+    for name, value in {
         "transmitted P": p * vp2,
         "reflected S": p * vs1,
         "transmitted S": p * vs2,
-    }
-    for name, value in terms.items():
+    }.items():
         if abs(value) >= 1.0:
             raise ValueError(f"post-critical angle for {name}")
 
     theta2 = math.asin(p * vp2)
     phi1 = math.asin(p * vs1)
     phi2 = math.asin(p * vs2)
-
     matrix = np.array(
         [
             [-math.sin(theta1), -math.cos(phi1), math.sin(theta2), math.cos(phi2)],
@@ -156,8 +147,7 @@ def zoeppritz_pp(
         ],
         dtype=float,
     )
-    solution = np.linalg.solve(matrix, vector)
-    return float(solution[0])
+    return float(np.linalg.solve(matrix, vector)[0])
 
 
 def angle_sweep(
@@ -221,11 +211,13 @@ def ricker_wavelet(frequency_hz: float, time_s: np.ndarray) -> np.ndarray:
 
 
 def synthetic_trace(reflectivity: np.ndarray, wavelet: np.ndarray) -> np.ndarray:
-    """Convolve a reflectivity series with a wavelet, returning same length."""
+    """Convolve a reflectivity series with a wavelet, returning reflectivity length."""
     refl = np.asarray(reflectivity, dtype=float)
     wav = np.asarray(wavelet, dtype=float)
     if refl.ndim != 1 or wav.ndim != 1:
         raise ValueError("reflectivity and wavelet must be one-dimensional")
     if refl.size == 0 or wav.size == 0:
         raise ValueError("reflectivity and wavelet must not be empty")
-    return np.convolve(refl, wav, mode="same")
+    full = np.convolve(refl, wav, mode="full")
+    start = (wav.size - 1) // 2
+    return full[start : start + refl.size]
