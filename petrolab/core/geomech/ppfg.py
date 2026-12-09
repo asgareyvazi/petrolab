@@ -1,6 +1,7 @@
 """Pore-pressure and fracture-gradient calculations.
 
-Depths are in ft, pressures in psi, gradients/equivalent mud weights in ppg.
+Depths are in ft, pressures in psi, gradients/equivalent mud weights in ppg,
+velocities in ft/s, sonic slowness in us/ft.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ def gradient_from_pressure(pressure_psi: float, depth_ft: float) -> float:
 
 
 def overburden_pressure(depths_ft: list[float], bulk_density_ppg: list[float]) -> list[float]:
-    """Integrate bulk-density log into overburden pressure in psi."""
+    """Integrate bulk-density log into overburden pressure in psi (trapezoidal rule)."""
     if len(depths_ft) != len(bulk_density_ppg):
         raise ValueError("depths_ft and bulk_density_ppg must have the same length")
     if not depths_ft:
@@ -93,24 +94,48 @@ def eaton_resistivity_pore_pressure_gradient(
     ) ** exponent
 
 
-def bowers_loading_pore_pressure_gradient(
-    overburden_ppg: float,
+def bowers_effective_stress_psi(
     observed_velocity_ft_s: float,
     normal_velocity_ft_s: float = 5000.0,
     a_factor: float = 10.0,
     b_exponent: float = 0.8,
 ) -> float:
-    """Bowers loading-curve pore-pressure estimate as equivalent gradient in ppg."""
-    require_finite(overburden_ppg, "overburden_ppg")
+    """Bowers loading curve inverted for vertical effective stress in psi.
+
+    V = V0 + A * sigma_e**B  ->  sigma_e = ((V - V0) / A) ** (1 / B)
+    A and B are basin-specific and must be calibrated; defaults are placeholders.
+    """
     require_positive(observed_velocity_ft_s, "observed_velocity_ft_s")
     require_positive(normal_velocity_ft_s, "normal_velocity_ft_s")
     require_positive(a_factor, "a_factor")
     require_positive(b_exponent, "b_exponent")
     velocity_delta = observed_velocity_ft_s - normal_velocity_ft_s
     if velocity_delta < 0:
-        raise ValueError("observed_velocity_ft_s must be greater than or equal to normal_velocity_ft_s")
-    vertical_effective_stress_gradient = (velocity_delta / a_factor) ** (1.0 / b_exponent)
-    return overburden_ppg - vertical_effective_stress_gradient
+        raise ValueError(
+            "observed_velocity_ft_s must be >= normal_velocity_ft_s for the loading curve"
+        )
+    return (velocity_delta / a_factor) ** (1.0 / b_exponent)
+
+
+def bowers_loading_pore_pressure_gradient(
+    overburden_ppg: float,
+    depth_ft: float,
+    observed_velocity_ft_s: float,
+    normal_velocity_ft_s: float = 5000.0,
+    a_factor: float = 10.0,
+    b_exponent: float = 0.8,
+) -> float:
+    """Bowers loading-curve pore pressure as equivalent gradient in ppg.
+
+    Effective stress is computed in psi, converted to ppg at the given TVD,
+    then subtracted from the overburden gradient.
+    """
+    require_finite(overburden_ppg, "overburden_ppg")
+    require_positive(depth_ft, "depth_ft")
+    sigma_e_psi = bowers_effective_stress_psi(
+        observed_velocity_ft_s, normal_velocity_ft_s, a_factor, b_exponent
+    )
+    return overburden_ppg - gradient_from_pressure(sigma_e_psi, depth_ft)
 
 
 def eaton_fracture_gradient(
@@ -134,7 +159,7 @@ def drilling_window(
     kick_margin_ppg: float = 0.2,
     lost_circulation_margin_ppg: float = 0.2,
 ) -> dict[str, float | bool]:
-    """Return safe mud-weight window after kick/loss margins."""
+    """Return the safe mud-weight window after kick/loss margins (user-editable)."""
     for value, name in (
         (pore_pressure_ppg, "pore_pressure_ppg"),
         (fracture_gradient_ppg, "fracture_gradient_ppg"),
