@@ -30,6 +30,11 @@ def solve_multimineral(
 
     `response_matrix` shape is `(n_logs, n_minerals)`. Each column is one
     mineral/fluid response vector. `observed_logs` length is `n_logs`.
+
+    Each log row is scaled by its largest absolute response so that logs with
+    large numeric ranges (for example neutron in pu or DT in us/ft) do not
+    dominate logs with small ranges (for example bulk density in g/cc).
+    Reported residuals and RMSE are in the original log units.
     """
     matrix = np.asarray(response_matrix, dtype=float)
     observed = np.asarray(observed_logs, dtype=float)
@@ -40,6 +45,8 @@ def solve_multimineral(
         raise ValueError("observed_logs length must equal number of response rows")
     if n_minerals < 2:
         raise ValueError("at least two minerals are required")
+    if not np.all(np.isfinite(matrix)) or not np.all(np.isfinite(observed)):
+        raise ValueError("response_matrix and observed_logs must be finite")
     if mineral_names is None:
         names = [f"mineral_{idx + 1}" for idx in range(n_minerals)]
     else:
@@ -55,14 +62,36 @@ def solve_multimineral(
         if np.any(w <= 0):
             raise ValueError("weights must be positive")
 
+    row_scale = np.maximum(np.max(np.abs(matrix), axis=1), 1e-12)
+    scaled_matrix = matrix / row_scale[:, None]
+    scaled_observed = observed / row_scale
+
     def objective(fractions: np.ndarray) -> float:
-        residual = (matrix @ fractions - observed) * w
+        residual = (scaled_matrix @ fractions - scaled_observed) * w
         return float(residual @ residual)
 
+    def gradient(fractions: np.ndarray) -> np.ndarray:
+        residual = (scaled_matrix @ fractions - scaled_observed) * w
+        return 2.0 * (scaled_matrix.T @ (residual * w))
+
     x0 = np.full(n_minerals, 1.0 / n_minerals)
-    constraints = ({"type": "eq", "fun": lambda x: np.sum(x) - 1.0},)
+    constraints = (
+        {
+            "type": "eq",
+            "fun": lambda x: np.sum(x) - 1.0,
+            "jac": lambda x: np.ones_like(x),
+        },
+    )
     bounds = [(0.0, 1.0)] * n_minerals
-    result = minimize(objective, x0, method="SLSQP", bounds=bounds, constraints=constraints)
+    result = minimize(
+        objective,
+        x0,
+        jac=gradient,
+        method="SLSQP",
+        bounds=bounds,
+        constraints=constraints,
+        options={"ftol": 1e-14, "maxiter": 500},
+    )
     fractions = np.clip(result.x, 0.0, 1.0)
     total = fractions.sum()
     if total > 0:
