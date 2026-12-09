@@ -1,10 +1,10 @@
 # PetroLab
 
-Independent Windows desktop app (Python + PySide6) for petrophysics, capillary pressure, PPFG, trajectory, AVO, NMR and multimineral screening calculations.
+Independent Windows desktop engineering toolbox for petrophysics, capillary pressure, PPFG, well logs, trajectory, AVO, NMR and multimineral screening.
 
-## Quick start
+## Run
 
-```bash
+```powershell
 python -m venv .venv
 .venv\Scripts\activate
 python -m pip install --upgrade pip
@@ -13,38 +13,16 @@ pytest
 python -m petrolab
 ```
 
-## Current phase
+## v1 scope
 
-The active branch implements phases 0-3:
+PetroLab v1 contains working calculators for all original tool categories: shale volume, density porosity, Rw/salinity, Archie sensitivity, permeability, MICP saturation height, TOC, brittleness, LAS/CSV/Excel multi-track logs, minimum-curvature trajectory, depth-profile PPFG, AVO, synthetic seismogram, GR motifs, flow units, MICP relative permeability, GEV fitting, NMR T2 simulation/inversion and constrained multimineral solving.
 
-- Phase 0: package scaffold, CI, SQLite schema, CSV/Excel/LAS helpers
-- Phase 1: Vsh, density porosity, Rw/salinity, Archie, PPFG quick checks
-- Phase 2: permeability, MICP saturation-height, TOC, brittleness, flow units, GR motifs
-- Phase 3: AVO/Zoeppritz, synthetic seismogram, MICP rel-perm, GEV fitting, NMR T2 simulation/inversion, multimineral solver, trajectory plots
+The PPFG workflow includes overburden integration, sonic NCT, Eaton PP, Eaton FG, editable safety margins, calibration helpers, casing-seat screening and CSV/Excel export. The local data workflow reads LAS/CSV/Excel and exports calculated tables. No data leaves the computer.
 
-## Structure
+## Architecture
 
-```text
-petrolab/
-  core/            # pure Python, no Qt
-    units.py
-    validation.py
-    petrophysics/  # vsh, porosity, rw, archie, permeability, toc, brittleness, flow_units, gr_facies, nmr
-    capillary/     # micp, relperm, gev
-    geomech/       # ppfg, mincurv
-    geophysics/    # avo, synthetic trace helpers
-    solvers/       # multimineral
-  io/              # LAS, CSV/Excel
-  db/              # SQLite
-  ui/              # PySide6 desktop widgets
+All engineering equations are in `petrolab.core`; UI code only gathers inputs and displays deterministic outputs. `petrolab.io` owns file interchange, `petrolab.db` owns local SQLite storage, and `petrolab.ui` owns PySide6 widgets.
 
-tests/
-```
+## Engineering limitations
 
-## Engineering rule
-
-All formulas stay in `petrolab.core`. UI widgets only collect inputs, call core functions and display results.
-
-## Important limitations
-
-PetroLab is an independent implementation based on published equations and engineering screening methods. Empirical workflows such as permeability from logs, MICP-derived relative permeability, NMR inversion and multimineral solving must be calibrated against local core/SCAL/log data before operational use.
+This is v1 engineering software, not a substitute for qualified review. Empirical workflows must be calibrated against basin and well data. PPFG casing-seat output is screening guidance, not an approved well design. MICP relative permeability requires SCAL calibration. NMR inversion depends on acquisition parameters and regularisation. Multimineral results depend on the response matrix and environmental corrections.
